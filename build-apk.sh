@@ -20,7 +20,9 @@ aapt package -f -m -J "$OUT/gen" -M "$MANIFEST" -S "$SRC/res" -I "$ANDROID_JAR"
 javac --release 8 -nowarn -classpath "$ANDROID_JAR" -d "$OUT/classes" \
     $(find "$SRC/java" "$OUT/gen" -name '*.java')
 dalvik-exchange --dex --output="$OUT/classes.dex" "$OUT/classes"
-aapt package -f -M "$MANIFEST" -S "$SRC/res" -I "$ANDROID_JAR" -F "$OUT/unsigned.apk"
+ASSETS=()
+[ -d "$SRC/assets" ] && ASSETS=(-A "$SRC/assets")
+aapt package -f -M "$MANIFEST" -S "$SRC/res" "${ASSETS[@]}" -I "$ANDROID_JAR" -F "$OUT/unsigned.apk"
 (cd "$OUT" && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 

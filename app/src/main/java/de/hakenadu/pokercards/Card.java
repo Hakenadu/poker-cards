@@ -36,6 +36,14 @@ public final class Card {
         return RANKS[rank];
     }
 
+    /** File name stem for optional artwork in assets/cards/, e.g. "H12" or "JR". */
+    public String id() {
+        if (isJoker()) {
+            return suit == 1 ? "JR" : "JB";
+        }
+        return "SHDC".charAt(suit) + String.valueOf(rank);
+    }
+
     public String suitSymbol() {
         return SUITS[suit];
     }

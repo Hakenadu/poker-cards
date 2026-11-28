@@ -4,6 +4,8 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -20,10 +22,14 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Shows the shuffled deck as a face-down stack. Drag (or tap) the top card to draw it:
@@ -58,6 +64,12 @@ public class DeckView extends View {
     private float flyX, flyY, flyRot, flyScaleX = 1f;
     private boolean flyFaceUp;
     private ValueAnimator anim;
+
+    // Optional artwork from assets/cards/<id>.jpg (null value = no artwork for that card)
+    private final Map<String, Bitmap> art = new HashMap<>();
+    private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF artRect = new RectF();
+    private final android.graphics.Rect srcRect = new android.graphics.Rect();
 
     // Small shake offset used by the shuffle animation
     private float shake;
@@ -203,8 +215,59 @@ public class DeckView extends View {
         c.restore();
     }
 
+    private Bitmap artFor(String id) {
+        if (art.containsKey(id)) {
+            return art.get(id);
+        }
+        Bitmap bmp = null;
+        InputStream in = null;
+        try {
+            in = getContext().getAssets().open("cards/" + id + ".jpg");
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inPreferredConfig = Bitmap.Config.RGB_565; // 54 images must fit in memory
+            bmp = BitmapFactory.decodeStream(in, null, opts);
+        } catch (IOException ignored) {
+            // no artwork for this card -> classic look
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                }
+            }
+        }
+        art.put(id, bmp);
+        return bmp;
+    }
+
+    /** Draws bmp center-cropped into dst, clipped to rounded corners. */
+    private void drawArt(Canvas c, Bitmap bmp, RectF dst, float r) {
+        float dstRatio = dst.width() / dst.height();
+        int bw = bmp.getWidth(), bh = bmp.getHeight();
+        if ((float) bw / bh > dstRatio) {
+            int w = (int) (bh * dstRatio);
+            srcRect.set((bw - w) / 2, 0, (bw + w) / 2, bh);
+        } else {
+            int h = (int) (bw / dstRatio);
+            srcRect.set(0, (bh - h) / 2, bw, (bh + h) / 2);
+        }
+        c.save();
+        path.reset();
+        path.addRoundRect(dst, r, r, Path.Direction.CW);
+        c.clipPath(path);
+        c.drawBitmap(bmp, srcRect, dst, bitmapPaint);
+        c.restore();
+    }
+
     private void drawBack(Canvas c) {
         float inset = cardW * 0.06f;
+        Bitmap backArt = artFor("back");
+        if (backArt != null) {
+            RectF inner = new RectF(rect.left + inset, rect.top + inset,
+                    rect.right - inset, rect.bottom - inset);
+            drawArt(c, backArt, inner, radius * 0.6f);
+            return;
+        }
         RectF inner = new RectF(rect.left + inset, rect.top + inset,
                 rect.right - inset, rect.bottom - inset);
         fill.setShader(new LinearGradient(inner.left, inner.top, inner.right, inner.bottom,
@@ -249,6 +312,23 @@ public class DeckView extends View {
         int color = card.isRed() ? RED : BLACK;
         text.setColor(color);
         float left = rect.left, top = rect.top;
+
+        Bitmap cardArt = artFor(card.id());
+        if (cardArt != null) {
+            String rank = card.isJoker() ? "J\nO\nK\nE\nR" : card.rankLabel();
+            String suit = card.isJoker() ? "\u2605" : card.suitSymbol();
+            drawCorner(c, rank, suit, color, left, top, card.isJoker());
+            c.save();
+            c.rotate(180);
+            drawCorner(c, rank, suit, color, left, top, card.isJoker());
+            c.restore();
+            artRect.set(-cardW * 0.31f, -cardH * 0.39f, cardW * 0.31f, cardH * 0.39f);
+            drawArt(c, cardArt, artRect, radius * 0.5f);
+            stroke.setColor(color);
+            stroke.setStrokeWidth(1.5f * dp);
+            c.drawRoundRect(artRect, radius * 0.5f, radius * 0.5f, stroke);
+            return;
+        }
 
         if (card.isJoker()) {
             drawCorner(c, "J\nO\nK\nE\nR", "★", color, left, top, true);
