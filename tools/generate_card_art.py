@@ -5,14 +5,14 @@ Usage:
 
 Writes app/src/main/assets/cards/<id>.jpg (S/H/D/C + 1..13, JB, JR, back), downscaled
 for the app. Existing files are skipped unless --force is given, so the run can be resumed.
-Model and size come from OPENAI_IMAGE_MODEL (default gpt-image-2.6) and OPENAI_IMAGE_SIZE.
+Model and size come from OPENAI_IMAGE_MODEL (default gpt-image-2.6-sunburst) and OPENAI_IMAGE_SIZE.
 """
 import argparse, base64, io, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "cards")
-MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2.6")
+MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst")
 SIZE = os.environ.get("OPENAI_IMAGE_SIZE", "1024x1536")
 
 SUITS = {
